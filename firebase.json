@@ -1,0 +1,40 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "coffeshop-b6ace",
+          "appId": "1:138998340141:android:000415a20d66f14ab236a4",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "coffeshop-b6ace",
+          "configurations": {
+            "android": "1:138998340141:android:000415a20d66f14ab236a4",
+            "web": "1:138998340141:web:9887b61b00e7769fb236a4",
+            "windows": "1:138998340141:web:18dfe5d2d0d64168b236a4"
+          }
+        }
+      }
+    }
+  }
+}

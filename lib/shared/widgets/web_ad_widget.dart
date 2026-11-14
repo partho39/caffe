@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
-import 'dart:ui_web' as ui_web;
-import '../../core/theme/app_theme.dart';
+import 'web_ad_widget_stub.dart' if (dart.library.html) 'web_ad_widget_web.dart';
 
 class WebAdWidget extends StatelessWidget {
   const WebAdWidget({super.key});
@@ -11,57 +8,6 @@ class WebAdWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!kIsWeb) return const SizedBox.shrink();
-
-    const String viewId = 'adsense-infeed-coffee-shop-3209007794';
-
-    // Register view factory safely once
-    try {
-      // ignore: undefined_prefixed_name
-      ui_web.platformViewRegistry.registerViewFactory(viewId, (int id) {
-        final html.DivElement div = html.DivElement()
-          ..style.width = '100%'
-          ..style.height = '100%'
-          ..style.textAlign = 'center'
-          ..style.overflow = 'hidden';
-
-        final html.Element ins = html.Element.tag('ins')
-          ..classes.add('adsbygoogle')
-          ..style.display = 'block'
-          ..setAttribute('data-ad-client', 'ca-pub-7651391805306938')
-          ..setAttribute('data-ad-slot', '3209007794')
-          ..setAttribute('data-ad-format', 'fluid')
-          ..setAttribute('data-ad-layout-key', '-6t+ed+2i-1n-4w');
-
-        final html.ScriptElement script = html.ScriptElement()
-          ..innerHtml = '(adsbygoogle = window.adsbygoogle || []).push({});';
-
-        div.append(ins);
-        div.append(script);
-        return div;
-      });
-    } catch (e) {
-      // Already registered
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.accentGold.withValues(alpha: 0.3), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: const SizedBox(
-          child: HtmlElementView(viewType: viewId),
-        ),
-      ),
-    );
+    return buildWebAdWidget();
   }
 }

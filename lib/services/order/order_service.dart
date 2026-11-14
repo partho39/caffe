@@ -1,69 +1,93 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/order_model.dart';
 import '../customer/customer_service.dart';
 
 class OrderService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Create Order with Atomic Transaction (Table Locking)
-  Future<void> createOrder(OrderModel order) async {
-    await _firestore.runTransaction((transaction) async {
-      // 1. Check Table Status atomically
+  String get _shopId => _auth.currentUser?.uid ?? 'default_shop';
+
+  // Create Order with Table Status Check
+  Future<void> createOrder(OrderModel order, {String? tableId}) async {
+    if (order.items.length > 20) {
+      throw Exception('Maximum 20 distinct items allowed per order.');
+    }
+
+    DocumentSnapshot? tableDoc;
+
+    if (tableId != null && tableId.isNotEmpty) {
+      try {
+        tableDoc = await _firestore.collection('tables').doc(tableId).get();
+      } catch (_) {}
+    }
+
+    if (tableDoc == null || !tableDoc.exists) {
       final tableQuery = await _firestore
           .collection('tables')
           .where('tableNumber', isEqualTo: order.tableNumber)
           .get();
-
-      if (tableQuery.docs.isEmpty) {
-        throw Exception('Table does not exist.');
+      if (tableQuery.docs.isNotEmpty) {
+        tableDoc = tableQuery.docs.first;
       }
+    }
 
-      final tableDoc = tableQuery.docs.first;
-      final tableData = tableDoc.data();
-      final String status = tableData['status'] ?? 'available';
-      final String? currentCustomer = tableData['currentCustomerName'];
-
-      // If occupied by someone else, prevent race condition
-      if (status == 'occupied' && currentCustomer != null && currentCustomer != order.customerName) {
-        throw Exception('Table ${order.tableNumber} is currently locked by another customer ($currentCustomer).');
-      }
-
-      // 2. Save Order
-      final orderRef = _firestore.collection('orders').doc(order.id);
-      transaction.set(orderRef, order.toMap());
-
-      // 3. Lock / Update Table to Occupied
-      transaction.update(tableDoc.reference, {
+    if (tableDoc != null && tableDoc.exists) {
+      await tableDoc.reference.update({
         'status': 'occupied',
         'currentCustomerName': order.customerName,
       });
-    });
+    }
+
+    final orderRef = _firestore.collection('orders').doc(order.id);
+    await orderRef.set(order.toMap());
   }
 
-  // Stream all live orders
+  // Stream all live orders for current shop strictly
   Stream<List<OrderModel>> getOrders() {
+    String shop = _shopId;
     return _firestore
         .collection('orders')
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
           .map((doc) => OrderModel.fromMap(doc.data()))
-          .toList();
+          .where((o) {
+            if (shop == 'default_shop') {
+              return o.shopId == shop || o.shopId == 'default_shop' || o.shopId.isEmpty;
+            } else {
+              return o.shopId == shop;
+            }
+          })
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     });
   }
 
-  // Update order status
+  // Update order status and auto release table when completed
   Future<void> updateOrderStatus(String orderId, String status) async {
     await _firestore.collection('orders').doc(orderId).update({
       'status': status,
     });
 
-    if (status == 'completed') {
+    if (status == 'completed' || status == 'delivered') {
       final doc = await _firestore.collection('orders').doc(orderId).get();
       if (doc.exists && doc.data() != null) {
         final order = OrderModel.fromMap(doc.data()!);
-        await CustomerService.updateCustomerLoyalty(order.customerName, order.totalPrice);
+        await CustomerService.updateCustomerLoyalty(order.shopId, order.customerName, order.totalPrice);
+
+        // Automatically release table
+        final tableQuery = await _firestore
+            .collection('tables')
+            .where('tableNumber', isEqualTo: order.tableNumber)
+            .get();
+        for (var tDoc in tableQuery.docs) {
+          await tDoc.reference.update({
+            'status': 'available',
+            'currentCustomerName': null,
+          });
+        }
       }
     }
   }

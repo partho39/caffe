@@ -1,5 +1,6 @@
 class InventoryItemModel {
   final String id;
+  final String shopId;
   final String itemName;
   final double quantity;
   final String unit; // 'kg', 'liters', 'pcs', etc.
@@ -7,6 +8,7 @@ class InventoryItemModel {
 
   InventoryItemModel({
     required this.id,
+    this.shopId = 'default_shop',
     required this.itemName,
     required this.quantity,
     required this.unit,
@@ -16,6 +18,7 @@ class InventoryItemModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'shopId': shopId,
       'itemName': itemName,
       'quantity': quantity,
       'unit': unit,
@@ -26,6 +29,7 @@ class InventoryItemModel {
   factory InventoryItemModel.fromMap(Map<String, dynamic> map) {
     return InventoryItemModel(
       id: map['id'] ?? '',
+      shopId: map['shopId'] ?? 'default_shop',
       itemName: map['itemName'] ?? '',
       quantity: (map['quantity'] ?? 0.0).toDouble(),
       unit: map['unit'] ?? 'pcs',

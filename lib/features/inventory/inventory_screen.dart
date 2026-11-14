@@ -25,31 +25,33 @@ class _InventoryScreenState extends State<InventoryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(item == null ? 'Add Inventory Item' : 'Edit Inventory Item'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Item Name (e.g. Coffee Beans)'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: qtyController,
-              decoration: const InputDecoration(labelText: 'Quantity'),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: unitController,
-              decoration: const InputDecoration(labelText: 'Unit (kg, liters, pcs)'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: alertController,
-              decoration: const InputDecoration(labelText: 'Min Stock Alert Level'),
-              keyboardType: TextInputType.number,
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Item Name (e.g. Coffee Beans)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyController,
+                decoration: const InputDecoration(labelText: 'Quantity'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: unitController,
+                decoration: const InputDecoration(labelText: 'Unit (kg, liters, pcs)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: alertController,
+                decoration: const InputDecoration(labelText: 'Min Stock Alert Level'),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -87,14 +89,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Inventory Stock Management',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textDark,
+              const Expanded(
+                child: Text(
+                  'Inventory Stock Management',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textDark,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () => _showItemDialog(),
                 icon: const Icon(Icons.add),

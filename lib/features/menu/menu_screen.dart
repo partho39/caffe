@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/category_model.dart';
@@ -133,8 +134,11 @@ class _MenuScreenState extends State<MenuScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
                 children: [
                   const Text(
                     'Manage Menu Items',
@@ -165,13 +169,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
                     final items = menuSnapshot.data!;
 
-                    return GridView.builder(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 380,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        childAspectRatio: 2.5,
-                      ),
+                    return ListView.builder(
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         final item = items[index];
@@ -181,7 +179,9 @@ class _MenuScreenState extends State<MenuScreen> {
                         );
 
                         return Container(
-                          padding: const EdgeInsets.all(12),
+                          height: 110,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: AppTheme.surfaceWhite,
                             borderRadius: BorderRadius.circular(10),
@@ -209,10 +209,10 @@ class _MenuScreenState extends State<MenuScreen> {
                                           item.imageUrl,
                                           fit: BoxFit.cover,
                                           errorBuilder: (context, error, stackTrace) =>
-                                              const Icon(Icons.coffee, color: AppTheme.primaryBrown),
+                                              const FaIcon(FontAwesomeIcons.mugHot, color: AppTheme.primaryBrown),
                                         ),
                                       )
-                                    : const Icon(Icons.coffee, color: AppTheme.primaryBrown),
+                                    : const FaIcon(FontAwesomeIcons.mugHot, color: AppTheme.primaryBrown),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -240,12 +240,32 @@ class _MenuScreenState extends State<MenuScreen> {
                                   ],
                                 ),
                               ),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, size: 20, color: AppTheme.lightBrown),
+                                    onPressed: () => _showMenuItemDialog(
+                                      item: item,
+                                      categories: categories,
+                                    ),
+                                    tooltip: 'Edit',
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, size: 20, color: AppTheme.errorRed),
+                                    onPressed: () => _menuService.deleteMenuItem(item.id),
+                                    tooltip: 'Delete',
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  const SizedBox(width: 8),
                                   Switch(
                                     value: item.isAvailable,
                                     activeColor: AppTheme.primaryBrown,
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     onChanged: (val) {
                                       _menuService.saveMenuItem(
                                         MenuItemModel(
@@ -259,27 +279,6 @@ class _MenuScreenState extends State<MenuScreen> {
                                         ),
                                       );
                                     },
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.edit, size: 18, color: AppTheme.lightBrown),
-                                        onPressed: () => _showMenuItemDialog(
-                                          item: item,
-                                          categories: categories,
-                                        ),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete, size: 18, color: AppTheme.errorRed),
-                                        onPressed: () => _menuService.deleteMenuItem(item.id),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                    ],
                                   ),
                                 ],
                               ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/settings/shop_settings_service.dart';
+import 'subscription_screen.dart';
+import 'legal_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -71,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(28.0),
       child: Center(
         child: Container(
@@ -97,12 +99,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Icon(Icons.store, color: AppTheme.primaryBrown, size: 28),
                   SizedBox(width: 12),
-                  Text(
-                    'Shop Profile & Settings',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark,
+                  Expanded(
+                    child: Text(
+                      'Shop Profile & Settings',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -137,6 +143,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 keyboardType: TextInputType.phone,
               ),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const SubscriptionScreen()),
+                  );
+                },
+                icon: const Icon(Icons.workspace_premium, color: AppTheme.accentGold),
+                label: const Text('View Pro Subscription Details'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const LegalScreen()),
+                  );
+                },
+                icon: const Icon(Icons.privacy_tip, color: AppTheme.primaryBrown),
+                label: const Text('Privacy Policy, Terms & Deletion'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+              ),
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
@@ -146,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: const Text(
-                    'Save Shop Profile',
+                    'Save Settings',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),

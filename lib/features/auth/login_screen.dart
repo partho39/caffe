@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -82,14 +83,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.coffee,
-                    size: 64,
-                    color: AppTheme.primaryBrown,
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/caffelogo.png',
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const FaIcon(FontAwesomeIcons.mugHot, size: 64, color: AppTheme.primaryBrown),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Coffee Shop Manager',
+                    'Caffee',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 24,
@@ -99,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Sign in to Admin Dashboard',
+                    'Sign in to Dashboard',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
@@ -124,9 +133,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                   TextFormField(
                     controller: _emailController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email, color: AppTheme.lightBrown),
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.all(12.0),
+                        child: FaIcon(FontAwesomeIcons.envelope, color: AppTheme.lightBrown, size: 20),
+                      ),
                     ),
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) =>
@@ -135,15 +147,25 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _passwordController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock, color: AppTheme.lightBrown),
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.all(12.0),
+                        child: FaIcon(FontAwesomeIcons.lock, color: AppTheme.lightBrown, size: 20),
+                      ),
                     ),
                     obscureText: true,
                     validator: (value) =>
                         value == null || value.isEmpty ? 'Please enter password' : null,
                   ),
-                  const SizedBox(height: 24),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => context.go('/forgot-password'),
+                      child: const Text('Forgot Password?', style: TextStyle(color: AppTheme.lightBrown, fontSize: 13)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   ElevatedButton(
                     onPressed: _isLoading ? null : _handleLogin,
                     child: _isLoading
@@ -159,6 +181,17 @@ class _LoginScreenState extends State<LoginScreen> {
                             'Login',
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                           ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text("Don't have an account? ", style: TextStyle(color: AppTheme.lightBrown)),
+                      TextButton(
+                        onPressed: () => context.go('/register'),
+                        child: const Text('Register', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryBrown)),
+                      ),
+                    ],
                   ),
                 ],
               ),

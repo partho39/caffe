@@ -7,12 +7,25 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:138998340141:android:000415a20d66f14ab236a4",
+        "mobilesdk_app_id": "1:138998340141:android:8940cff2cadb45acb236a4",
         "android_client_info": {
-          "package_name": "com.pkcoffee.shop.coffeeshop"
+          "package_name": "com.pkcoffee.shop"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "138998340141-cmskb8esacf810rv760oakb60ek7b27c.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.pkcoffee.shop",
+            "certificate_hash": "49f249c7fcc422ff0cbe25fa96dc5df1143675e7"
+          }
+        },
+        {
+          "client_id": "138998340141-gkfogh59191achr136uhmv4gl1u220uv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBR0y060ixYj7OXh2HS8wJlagE2heXILC8"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "138998340141-gkfogh59191achr136uhmv4gl1u220uv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

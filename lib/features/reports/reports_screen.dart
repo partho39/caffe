@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/order_model.dart';
 import '../../models/expense_model.dart';
 import '../../services/order/order_service.dart';
 import '../../services/expense/expense_service.dart';
+import '../../services/settings/shop_settings_service.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -15,10 +19,83 @@ class ReportsScreen extends StatefulWidget {
 class _ReportsScreenState extends State<ReportsScreen> {
   final OrderService _orderService = OrderService();
   final ExpenseService _expenseService = ExpenseService();
+  String _timeFilter = 'all'; // 'all', 'today', 'month'
+
+  Future<void> _exportFinancialReportPdf(double totalSales, double totalExpenses, double netProfit, int totalOrdersCount, List<OrderModel> orders) async {
+    final doc = pw.Document();
+    final shopName = await ShopSettingsService.getShopName();
+    final bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        build: (pw.Context context) {
+          return [
+            pw.Theme(
+              data: pw.ThemeData.withFont(base: bengaliFont),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Center(
+                    child: pw.Text(
+                      shopName.toUpperCase(),
+                      style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Center(
+                    child: pw.Text('FINANCIAL PERFORMANCE REPORT', style: const pw.TextStyle(fontSize: 12)),
+                  ),
+                  pw.SizedBox(height: 20),
+                  pw.Divider(),
+                  pw.SizedBox(height: 10),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text('Total Revenue: ৳${totalSales.toStringAsFixed(0)}', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      pw.Text('Total Expenses: ৳${totalExpenses.toStringAsFixed(0)}', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    ],
+                  ),
+                  pw.SizedBox(height: 8),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text('Net Profit: ৳${netProfit.toStringAsFixed(0)}', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.blue)),
+                      pw.Text('Completed Orders: $totalOrdersCount', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    ],
+                  ),
+                  pw.SizedBox(height: 20),
+                  pw.Divider(),
+                  pw.SizedBox(height: 10),
+                  pw.Text('Recent Orders Breakdown:', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 10),
+                  ...orders.take(20).map((o) => pw.Padding(
+                        padding: const pw.EdgeInsets.only(bottom: 6),
+                        child: pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text('Table ${o.tableNumber} - ${o.customerName} (${o.status.toUpperCase()})', style: const pw.TextStyle(fontSize: 10)),
+                            pw.Text('৳${o.totalPrice.toStringAsFixed(0)}', style: const pw.TextStyle(fontSize: 10)),
+                          ],
+                        ),
+                      )),
+                ],
+              ),
+            ),
+          ];
+        },
+      ),
+    );
+
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => doc.save(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: StreamBuilder<List<OrderModel>>(
         stream: _orderService.getOrders(),
@@ -31,13 +108,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final orders = orderSnapshot.data ?? [];
-              final expenses = expenseSnapshot.data ?? [];
+              final now = DateTime.now();
+              final allOrders = orderSnapshot.data ?? [];
+              final allExpenses = expenseSnapshot.data ?? [];
+
+              // Filter by time
+              final orders = allOrders.where((o) {
+                if (_timeFilter == 'today') {
+                  return o.createdAt.year == now.year && o.createdAt.month == now.month && o.createdAt.day == now.day;
+                } else if (_timeFilter == 'month') {
+                  return o.createdAt.year == now.year && o.createdAt.month == now.month;
+                }
+                return true;
+              }).toList();
+
+              final expenses = allExpenses.where((e) {
+                if (_timeFilter == 'today') {
+                  return e.date.year == now.year && e.date.month == now.month && e.date.day == now.day;
+                } else if (_timeFilter == 'month') {
+                  return e.date.year == now.year && e.date.month == now.month;
+                }
+                return true;
+              }).toList();
 
               double totalSales = 0.0;
+              int completedOrdersCount = 0;
               for (var order in orders) {
                 if (order.status == 'completed' || order.status == 'delivered') {
                   totalSales += order.totalPrice;
+                  completedOrdersCount++;
                 }
               }
 
@@ -47,23 +146,73 @@ class _ReportsScreenState extends State<ReportsScreen> {
               }
 
               double netProfit = totalSales - totalExpenses;
+              double avgOrderValue = completedOrdersCount > 0 ? totalSales / completedOrdersCount : 0.0;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Financial Reports & Analytics',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark,
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      const Text(
+                        'Financial Reports & Analytics',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceWhite,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                            ),
+                            child: DropdownButton<String>(
+                              value: _timeFilter,
+                              underline: const SizedBox(),
+                              isDense: true,
+                              items: const [
+                                DropdownMenuItem(value: 'all', child: Text('All Time')),
+                                DropdownMenuItem(value: 'today', child: Text('Today')),
+                                DropdownMenuItem(value: 'month', child: Text('This Month')),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() {
+                                    _timeFilter = val;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          ElevatedButton.icon(
+                            onPressed: () => _exportFinancialReportPdf(totalSales, totalExpenses, netProfit, completedOrdersCount, orders),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryBrown,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            icon: const Icon(Icons.picture_as_pdf, size: 16),
+                            label: const Text('Export PDF', style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 24),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       double availableWidth = constraints.maxWidth;
-                      int crossAxisCount = availableWidth > 900 ? 3 : (availableWidth > 500 ? 2 : 1);
+                      int crossAxisCount = availableWidth > 900 ? 4 : (availableWidth > 500 ? 2 : 1);
                       double cardWidth = (availableWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
 
                       return Wrap(
@@ -71,18 +220,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         runSpacing: 16,
                         children: [
                           SizedBox(
-                            width: cardWidth > 220 ? cardWidth : availableWidth,
-                            height: 140,
+                            width: cardWidth > 200 ? cardWidth : availableWidth,
+                            height: 130,
                             child: _buildReportCard(
-                              'Total Revenue (Sales)',
+                              'Total Revenue',
                               '৳${totalSales.toStringAsFixed(0)}',
                               Icons.trending_up,
                               Colors.green,
                             ),
                           ),
                           SizedBox(
-                            width: cardWidth > 220 ? cardWidth : availableWidth,
-                            height: 140,
+                            width: cardWidth > 200 ? cardWidth : availableWidth,
+                            height: 130,
                             child: _buildReportCard(
                               'Total Expenses',
                               '৳${totalExpenses.toStringAsFixed(0)}',
@@ -91,13 +240,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           SizedBox(
-                            width: cardWidth > 220 ? cardWidth : availableWidth,
-                            height: 140,
+                            width: cardWidth > 200 ? cardWidth : availableWidth,
+                            height: 130,
                             child: _buildReportCard(
                               'Net Profit',
                               '৳${netProfit.toStringAsFixed(0)}',
                               Icons.account_balance_wallet,
                               netProfit >= 0 ? Colors.blue : Colors.orange,
+                            ),
+                          ),
+                          SizedBox(
+                            width: cardWidth > 200 ? cardWidth : availableWidth,
+                            height: 130,
+                            child: _buildReportCard(
+                              'Avg Order Value',
+                              '৳${avgOrderValue.toStringAsFixed(0)}',
+                              Icons.analytics,
+                              AppTheme.primaryBrown,
                             ),
                           ),
                         ],
@@ -106,7 +265,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                   const SizedBox(height: 32),
                   const Text(
-                    'Recent Completed Orders Breakdown',
+                    'Orders Breakdown',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -114,29 +273,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: orders.length,
-                      itemBuilder: (context, index) {
-                        final order = orders[index];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            title: Text('Table ${order.tableNumber} - ${order.customerName}'),
-                            subtitle: Text('Status: ${order.status.toUpperCase()} • Time: ${order.createdAt.toLocal().toString().split('.')[0]}'),
-                            trailing: Text(
-                              '৳${order.totalPrice.toStringAsFixed(0)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: AppTheme.primaryBrown,
+                  orders.isEmpty
+                      ? const Center(child: Padding(
+                          padding: EdgeInsets.all(32.0),
+                          child: Text('No orders found for this period.'),
+                        ))
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: orders.length,
+                          itemBuilder: (context, index) {
+                            final order = orders[index];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                title: Text('Table ${order.tableNumber} - ${order.customerName}'),
+                                subtitle: Text('Status: ${order.status.toUpperCase()} • Time: ${order.createdAt.toLocal().toString().split('.')[0]}'),
+                                trailing: Text(
+                                  '৳${order.totalPrice.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: AppTheme.primaryBrown,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                            );
+                          },
+                        ),
                 ],
               );
             },
@@ -183,7 +347,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           Text(
             value,
             style: TextStyle(
-              fontSize: 24,
+              fontSize: 22,
               fontWeight: FontWeight.bold,
               color: color,
             ),

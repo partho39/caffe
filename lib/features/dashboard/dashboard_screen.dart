@@ -16,12 +16,14 @@ import '../categories/categories_screen.dart';
 import '../menu/menu_screen.dart';
 import '../tables/tables_screen.dart';
 import '../orders/orders_screen.dart';
+import '../orders/order_history_screen.dart';
 import '../kitchen/kitchen_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../reports/reports_screen.dart';
 import '../customers/customers_screen.dart';
 import '../profile/settings_screen.dart';
+import '../profile/subscription_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -41,7 +43,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final ExpenseService _expenseService = ExpenseService();
 
   final List<String> _titles = [
-    'Dashboard Overview',
+    'Dashboard',
     'Menu Management',
     'Categories',
     'Tables & QR',
@@ -53,6 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Reports',
     'Customers & Loyalty',
     'Shop Profile',
+    'Order History',
   ];
 
   @override
@@ -247,11 +250,112 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _showNotificationsDialog(List<OrderModel> orders) {
+    final pendingOrders = orders.where((o) => o.status != 'completed').toList();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.notifications, color: AppTheme.primaryBrown),
+            SizedBox(width: 8),
+            Text('Notifications & Alerts'),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          height: 300,
+          child: pendingOrders.isEmpty
+              ? const Center(child: Text('No new notifications.', style: TextStyle(color: AppTheme.lightBrown)))
+              : ListView.builder(
+                  itemCount: pendingOrders.length,
+                  itemBuilder: (context, index) {
+                    final o = pendingOrders[index];
+                    return ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: AppTheme.accentGold,
+                        child: Icon(Icons.shopping_bag, color: AppTheme.primaryBrown, size: 18),
+                      ),
+                      title: Text('Table ${o.tableNumber} • ${o.customerName}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('Status: ${o.status.toUpperCase()} • ৳${o.totalPrice.toStringAsFixed(0)}'),
+                      trailing: Text(o.createdAt.toLocal().toString().split(' ')[1].substring(0, 5)),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() {
+                          _selectedIndex = 4; // Go to Live Orders
+                        });
+                      },
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showProfileMenu() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Admin Profile'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircleAvatar(
+              radius: 32,
+              backgroundColor: AppTheme.primaryBrown,
+              child: Text('A', style: TextStyle(color: AppTheme.accentGold, fontSize: 24, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 12),
+            const Text('Administrator', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            const SizedBox(height: 4),
+            Text(_shopName, style: const TextStyle(color: AppTheme.lightBrown)),
+            const Divider(height: 24),
+            ListTile(
+              leading: const Icon(Icons.store, color: AppTheme.primaryBrown),
+              title: const Text('Shop Profile & Settings'),
+              onTap: () {
+                Navigator.pop(context);
+                setState(() {
+                  _selectedIndex = 11; // Shop Profile
+                });
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout, color: AppTheme.errorRed),
+              title: const Text('Logout', style: TextStyle(color: AppTheme.errorRed)),
+              onTap: () async {
+                Navigator.pop(context);
+                await _authService.signOut();
+                if (context.mounted) {
+                  context.go('/login');
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundCream,
-      body: Stack(
+      body: SafeArea(
+        child: Stack(
         children: [
           // Main Content Area (Takes full screen without shifting)
           Positioned.fill(
@@ -320,19 +424,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             child: IconButton(
                               icon: const Icon(Icons.notifications_outlined, color: AppTheme.primaryBrown),
-                              onPressed: () {},
+                              onPressed: () {
+                                _orderService.getOrders().first.then((orders) {
+                                  if (mounted) _showNotificationsDialog(orders);
+                                });
+                              },
+                              tooltip: 'Notifications',
                             ),
                           ),
                           const SizedBox(width: 16),
-                          Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppTheme.accentGold, width: 2),
-                            ),
-                            child: const CircleAvatar(
-                              backgroundColor: AppTheme.primaryBrown,
-                              child: Text('A', style: TextStyle(color: AppTheme.accentGold, fontWeight: FontWeight.bold)),
+                          InkWell(
+                            onTap: _showProfileMenu,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppTheme.accentGold, width: 2),
+                              ),
+                              child: const CircleAvatar(
+                                backgroundColor: AppTheme.primaryBrown,
+                                child: Text('A', style: TextStyle(color: AppTheme.accentGold, fontWeight: FontWeight.bold)),
+                              ),
                             ),
                           ),
                         ],
@@ -395,12 +508,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
+                                width: 40,
+                                height: 40,
                                 decoration: BoxDecoration(
                                   color: AppTheme.accentGold,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(Icons.coffee, color: AppTheme.primaryBrown, size: 28),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.asset(
+                                    'assets/caffelogo.png',
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        const Icon(Icons.coffee, color: AppTheme.primaryBrown, size: 28),
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 12),
                               SizedBox(
@@ -432,6 +554,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _buildNavItem(2, Icons.category_rounded, 'Categories'),
                           _buildNavItem(3, Icons.table_restaurant_rounded, 'Tables & QR'),
                           _buildNavItem(4, Icons.list_alt_rounded, 'Live Orders'),
+                          _buildNavItem(12, Icons.history_rounded, 'Order History'),
                           _buildNavItem(5, Icons.kitchen_rounded, 'Kitchen Display'),
                           _buildNavItem(6, Icons.inventory_2_rounded, 'Inventory'),
                           _buildNavItem(7, Icons.people_alt_rounded, 'Staff Management'),
@@ -439,6 +562,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _buildNavItem(9, Icons.bar_chart_rounded, 'Reports'),
                           _buildNavItem(10, Icons.card_giftcard_rounded, 'Loyalty & Customers'),
                           _buildNavItem(11, Icons.store_rounded, 'Shop Profile'),
+                          const SizedBox(height: 8),
+                          ListTile(
+                            leading: const Icon(Icons.workspace_premium_rounded, color: AppTheme.accentGold),
+                            title: const Text('Pro Plan & Upgrade', style: TextStyle(color: AppTheme.accentGold, fontWeight: FontWeight.bold)),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (context) => const SubscriptionScreen()),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -467,6 +601,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -518,6 +653,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return const TablesScreen();
       case 4:
         return const OrdersScreen();
+      case 12:
+        return const OrderHistoryScreen();
       case 5:
         return const KitchenScreen();
       case 6:
@@ -580,85 +717,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Responsive Hero Greeting Banner
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          bool isWide = constraints.maxWidth > 650;
-
-                          List<Widget> bannerContent = [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Welcome to $_shopName ☕',
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Here is your live coffee shop performance overview today.',
-                                  style: TextStyle(fontSize: 13, color: AppTheme.accentGold),
-                                ),
-                              ],
-                            ),
-                            if (!isWide) const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: AppTheme.accentGold.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(30),
-                                border: Border.all(color: AppTheme.accentGold, width: 1),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.fiber_manual_record, color: Colors.greenAccent, size: 12),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'System Online',
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ];
-
-                          return Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF4A3B32), Color(0xFF2C221E)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.primaryBrown.withOpacity(0.3),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: isWide
-                                ? Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: bannerContent,
-                                  )
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: bannerContent,
-                                  ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 32),
                       const Text(
-                        'Key Metrics (Click Active Orders or Tables to Control)',
+                        'Key Metrics',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -773,59 +833,126 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16.0),
-                                    child: Row(
-                                      children: [
-                                        CircleAvatar(
-                                          backgroundColor: AppTheme.accentGold,
-                                          child: Text('${order.tableNumber}',
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: AppTheme.primaryBrown)),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Table ${order.tableNumber} • ${order.customerName}',
-                                                style: const TextStyle(
-                                                    fontWeight: FontWeight.bold, fontSize: 16),
+                                  child: LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      bool isCompact = constraints.maxWidth < 500;
+
+                                      return Padding(
+                                        padding: const EdgeInsets.all(16.0),
+                                        child: isCompact
+                                            ? Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          CircleAvatar(
+                                                            radius: 18,
+                                                            backgroundColor: AppTheme.accentGold,
+                                                            child: Text('${order.tableNumber}',
+                                                                style: const TextStyle(
+                                                                    fontWeight: FontWeight.bold,
+                                                                    color: AppTheme.primaryBrown,
+                                                                    fontSize: 13)),
+                                                          ),
+                                                          const SizedBox(width: 12),
+                                                          Text(
+                                                            'Table ${order.tableNumber} • ${order.customerName}',
+                                                            style: const TextStyle(
+                                                                fontWeight: FontWeight.bold, fontSize: 15),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      Text(
+                                                        'Tk ${order.totalPrice.toStringAsFixed(0)}',
+                                                        style: const TextStyle(
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 16,
+                                                          color: AppTheme.primaryBrown,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Row(
+                                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                    children: [
+                                                      Text(
+                                                        'Status: ${order.status.toUpperCase()} • ${order.paymentStatus.toUpperCase()}',
+                                                        style: const TextStyle(
+                                                            color: AppTheme.lightBrown, fontSize: 12),
+                                                      ),
+                                                      ElevatedButton.icon(
+                                                        onPressed: () => _printPosReceipt(order),
+                                                        style: ElevatedButton.styleFrom(
+                                                          backgroundColor: AppTheme.accentGold,
+                                                          foregroundColor: AppTheme.primaryBrown,
+                                                          padding: const EdgeInsets.symmetric(
+                                                              horizontal: 8, vertical: 2),
+                                                          minimumSize: const Size(0, 28),
+                                                        ),
+                                                        icon: const Icon(Icons.print, size: 12),
+                                                        label: const Text('Print', style: TextStyle(fontSize: 10)),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              )
+                                            : Row(
+                                                children: [
+                                                  CircleAvatar(
+                                                    backgroundColor: AppTheme.accentGold,
+                                                    child: Text('${order.tableNumber}',
+                                                        style: const TextStyle(
+                                                            fontWeight: FontWeight.bold,
+                                                            color: AppTheme.primaryBrown)),
+                                                  ),
+                                                  const SizedBox(width: 16),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(
+                                                          'Table ${order.tableNumber} • ${order.customerName}',
+                                                          style: const TextStyle(
+                                                              fontWeight: FontWeight.bold, fontSize: 16),
+                                                        ),
+                                                        const SizedBox(height: 4),
+                                                        Text(
+                                                          'Status: ${order.status.toUpperCase()} • Payment: ${order.paymentStatus.toUpperCase()}',
+                                                          style: const TextStyle(
+                                                              color: AppTheme.lightBrown, fontSize: 13),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    'Tk ${order.totalPrice.toStringAsFixed(0)}',
+                                                    style: const TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: 18,
+                                                      color: AppTheme.primaryBrown,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 16),
+                                                  ElevatedButton.icon(
+                                                    onPressed: () => _printPosReceipt(order),
+                                                    style: ElevatedButton.styleFrom(
+                                                      backgroundColor: AppTheme.accentGold,
+                                                      foregroundColor: AppTheme.primaryBrown,
+                                                      padding: const EdgeInsets.symmetric(
+                                                          horizontal: 10, vertical: 6),
+                                                      minimumSize: const Size(0, 30),
+                                                    ),
+                                                    icon: const Icon(Icons.print, size: 14),
+                                                    label: const Text('Print', style: TextStyle(fontSize: 11)),
+                                                  ),
+                                                ],
                                               ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                'Status: ${order.status.toUpperCase()} • Payment: ${order.paymentStatus.toUpperCase()}',
-                                                style: const TextStyle(
-                                                    color: AppTheme.lightBrown, fontSize: 13),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Text(
-                                          'Tk ${order.totalPrice.toStringAsFixed(0)}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 18,
-                                            color: AppTheme.primaryBrown,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        ElevatedButton.icon(
-                                          onPressed: () => _printPosReceipt(order),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppTheme.accentGold,
-                                            foregroundColor: AppTheme.primaryBrown,
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 6),
-                                            minimumSize: const Size(0, 30),
-                                          ),
-                                          icon: const Icon(Icons.print, size: 14),
-                                          label: const Text('Print', style: TextStyle(fontSize: 11)),
-                                        ),
-                                      ],
-                                    ),
+                                      );
+                                    },
                                   ),
                                 );
                               },

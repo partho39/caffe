@@ -9,35 +9,31 @@ class MenuService {
 
   String? get _shopId => _auth.currentUser?.uid;
 
-  // Categories Stream for current shop
+  // Categories Stream for current shop strictly
   Stream<List<CategoryModel>> getCategories({String? shopId}) {
-    String? targetShop = shopId ?? _shopId;
-    if (targetShop == null) {
-      return _firestore
-          .collection('categories')
-          .snapshots()
-          .map((snapshot) {
-        return snapshot.docs
-            .map((doc) => CategoryModel.fromMap(doc.data()))
-            .toList();
-      });
-    }
+    String targetShop = shopId ?? _shopId ?? 'default_shop';
     return _firestore
         .collection('categories')
-        .where('shopId', isEqualTo: targetShop)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
           .map((doc) => CategoryModel.fromMap(doc.data()))
+          .where((c) {
+            if (targetShop == 'default_shop') {
+              return c.shopId == targetShop || c.shopId == 'default_shop' || c.shopId.isEmpty;
+            } else {
+              return c.shopId == targetShop;
+            }
+          })
           .toList();
     });
   }
 
   // Save Category
   Future<void> saveCategory(CategoryModel category) async {
-    if (_shopId == null) return;
+    String shop = _shopId ?? 'default_shop';
     Map<String, dynamic> data = category.toMap();
-    data['shopId'] = _shopId;
+    data['shopId'] = shop;
     await _firestore
         .collection('categories')
         .doc(category.id)
@@ -49,35 +45,31 @@ class MenuService {
     await _firestore.collection('categories').doc(id).delete();
   }
 
-  // Menu Items Stream for current shop
+  // Menu Items Stream for current shop strictly
   Stream<List<MenuItemModel>> getMenuItems({String? shopId}) {
-    String? targetShop = shopId ?? _shopId;
-    if (targetShop == null) {
-      return _firestore
-          .collection('menu_items')
-          .snapshots()
-          .map((snapshot) {
-        return snapshot.docs
-            .map((doc) => MenuItemModel.fromMap(doc.data()))
-            .toList();
-      });
-    }
+    String targetShop = shopId ?? _shopId ?? 'default_shop';
     return _firestore
         .collection('menu_items')
-        .where('shopId', isEqualTo: targetShop)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
           .map((doc) => MenuItemModel.fromMap(doc.data()))
+          .where((m) {
+            if (targetShop == 'default_shop') {
+              return m.shopId == targetShop || m.shopId == 'default_shop' || m.shopId.isEmpty;
+            } else {
+              return m.shopId == targetShop;
+            }
+          })
           .toList();
     });
   }
 
   // Save Menu Item
   Future<void> saveMenuItem(MenuItemModel item) async {
-    if (_shopId == null) return;
+    String shop = _shopId ?? 'default_shop';
     Map<String, dynamic> data = item.toMap();
-    data['shopId'] = _shopId;
+    data['shopId'] = shop;
     await _firestore
         .collection('menu_items')
         .doc(item.id)

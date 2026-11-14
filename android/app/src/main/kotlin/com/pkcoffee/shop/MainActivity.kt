@@ -1,4 +1,4 @@
-package com.pkcoffee.shop.coffeeshop
+package com.pkcoffee.shop
 
 import io.flutter.embedding.android.FlutterActivity
 

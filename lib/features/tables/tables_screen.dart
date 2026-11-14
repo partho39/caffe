@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pdf/pdf.dart';
@@ -25,13 +23,12 @@ class _TablesScreenState extends State<TablesScreen> {
   @override
   void initState() {
     super.initState();
-    _tableService.initializeDefaultTables();
   }
 
   String _getBaseUrl() {
     if (kIsWeb) {
       try {
-        return html.window.location.origin;
+        return Uri.base.origin;
       } catch (e) {
         return 'https://coffeshop-b6ace.web.app';
       }
@@ -39,48 +36,95 @@ class _TablesScreenState extends State<TablesScreen> {
     return 'https://coffeshop-b6ace.web.app';
   }
 
-  Future<void> _printTableQr(TableModel table) async {
+  Future<pw.Document> _buildTableQrPdf(TableModel table) async {
     final doc = pw.Document();
     final baseUrl = _getBaseUrl();
-    final qrData = '$baseUrl/#/order/${table.tableNumber}';
+    final qrData = '$baseUrl/#/order/${table.id}';
     final shopName = await ShopSettingsService.getShopName();
 
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a6,
+        margin: const pw.EdgeInsets.all(24),
         build: (pw.Context context) {
-          return pw.Center(
+          return pw.Container(
+            padding: const pw.EdgeInsets.all(20),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColor.fromInt(0xFF4A3B32), width: 3),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(16)),
+            ),
             child: pw.Column(
               mainAxisAlignment: pw.MainAxisAlignment.center,
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
               children: [
                 pw.Text(
-                  shopName,
-                  style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold),
+                  shopName.toUpperCase(),
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromInt(0xFF4A3B32),
+                  ),
                   textAlign: pw.TextAlign.center,
                 ),
-                pw.SizedBox(height: 20),
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  'WELCOME',
+                  style: pw.TextStyle(
+                    fontSize: 10,
+                    letterSpacing: 2,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromInt(0xFFD4AF37),
+                  ),
+                ),
+                pw.SizedBox(height: 16),
                 pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                   decoration: pw.BoxDecoration(
-                    border: pw.Border.all(width: 1.5),
-                    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                    color: PdfColor.fromInt(0xFF4A3B32),
+                    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
                   ),
                   child: pw.Text(
                     table.name,
-                    style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+                    style: pw.TextStyle(
+                      fontSize: 20,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.white,
+                    ),
                   ),
                 ),
-                pw.SizedBox(height: 24),
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  'Order for Scan',
+                  style: pw.TextStyle(
+                    fontSize: 12,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromInt(0xFF4A3B32),
+                  ),
+                ),
+                pw.SizedBox(height: 12),
                 pw.BarcodeWidget(
                   barcode: pw.Barcode.qrCode(),
                   data: qrData,
-                  width: 170,
-                  height: 170,
+                  width: 150,
+                  height: 150,
                 ),
-                pw.SizedBox(height: 24),
+                pw.SizedBox(height: 12),
                 pw.Text(
-                  'Scan with your phone camera to order',
-                  style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey800),
+                  'Scan with your phone camera',
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromInt(0xFF4A3B32),
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Browse menu & order directly from your table',
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColors.grey700,
+                  ),
+                  textAlign: pw.TextAlign.center,
                 ),
               ],
             ),
@@ -88,10 +132,20 @@ class _TablesScreenState extends State<TablesScreen> {
         },
       ),
     );
+    return doc;
+  }
 
+  Future<void> _printTableQr(TableModel table) async {
+    final doc = await _buildTableQrPdf(table);
     await Printing.layoutPdf(
       onLayout: (PdfPageFormat format) async => doc.save(),
     );
+  }
+
+  Future<void> _downloadTableQr(TableModel table) async {
+    final doc = await _buildTableQrPdf(table);
+    final bytes = await doc.save();
+    await Printing.sharePdf(bytes: bytes, filename: 'Table_${table.tableNumber}_QR.pdf');
   }
 
   void _showAddTableDialog(List<TableModel> existingTables) {
@@ -105,20 +159,22 @@ class _TablesScreenState extends State<TablesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add New Table'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: numberController,
-              decoration: const InputDecoration(labelText: 'Table Number'),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Table Name (e.g. VIP Table 1)'),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: numberController,
+                decoration: const InputDecoration(labelText: 'Table Number'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Table Name (e.g. VIP Table 1)'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -130,8 +186,16 @@ class _TablesScreenState extends State<TablesScreen> {
               int num = int.tryParse(numberController.text) ?? nextNumber;
               String name = nameController.text.trim();
               if (name.isNotEmpty) {
-                await _tableService.addTable(num, name);
-                if (context.mounted) Navigator.pop(context);
+                try {
+                  await _tableService.addTable(num, name);
+                  if (context.mounted) Navigator.pop(context);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to add table: $e')),
+                    );
+                  }
+                }
               }
             },
             child: const Text('Add Table'),
@@ -143,62 +207,74 @@ class _TablesScreenState extends State<TablesScreen> {
 
   void _showQrDialog(TableModel table) {
     String baseUrl = _getBaseUrl();
-    String qrData = '$baseUrl/#/order/${table.tableNumber}';
+    String qrData = '$baseUrl/#/order/${table.id}';
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('QR Code for ${table.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SizedBox(
-                width: 200,
-                height: 200,
-                child: QrImageView(
-                  data: qrData,
-                  version: QrVersions.auto,
-                  gapless: true,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Scan with phone camera to order',
-              style: const TextStyle(color: AppTheme.lightBrown, fontSize: 13),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    context.go('/order/${table.tableNumber}');
-                  },
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('Open View'),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: () => _printTableQr(table),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.accentGold,
-                    foregroundColor: AppTheme.primaryBrown,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: QrImageView(
+                    data: qrData,
+                    version: QrVersions.auto,
+                    gapless: true,
                   ),
-                  icon: const Icon(Icons.print, size: 16),
-                  label: const Text('Print QR Card'),
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Scan with phone camera to order',
+                style: const TextStyle(color: AppTheme.lightBrown, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      context.go('/order/${table.id}');
+                    },
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('Open View'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _downloadTableQr(table),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryBrown,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.download, size: 16),
+                    label: const Text('Download QR'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _printTableQr(table),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.accentGold,
+                      foregroundColor: AppTheme.primaryBrown,
+                    ),
+                    icon: const Icon(Icons.print, size: 16),
+                    label: const Text('Print QR Card'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -219,31 +295,33 @@ class _TablesScreenState extends State<TablesScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text('Manage ${table.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: selectedStatus,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: const [
-                  DropdownMenuItem(value: 'available', child: Text('Available')),
-                  DropdownMenuItem(value: 'occupied', child: Text('Occupied')),
-                ],
-                onChanged: (val) {
-                  if (val != null) {
-                    setDialogState(() {
-                      selectedStatus = val;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              if (selectedStatus == 'occupied')
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Customer Name'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedStatus,
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: const [
+                    DropdownMenuItem(value: 'available', child: Text('Available')),
+                    DropdownMenuItem(value: 'occupied', child: Text('Occupied')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setDialogState(() {
+                        selectedStatus = val;
+                      });
+                    }
+                  },
                 ),
-            ],
+                const SizedBox(height: 16),
+                if (selectedStatus == 'occupied')
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(labelText: 'Customer Name'),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -294,8 +372,11 @@ class _TablesScreenState extends State<TablesScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
                 children: [
                   Text(
                     'Table Management (${tables.length} Tables)',
@@ -318,77 +399,73 @@ class _TablesScreenState extends State<TablesScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : tables.isEmpty
                         ? const Center(child: Text('No tables found. Add a table to begin!'))
-                        : GridView.builder(
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 220,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                              childAspectRatio: 1.1,
-                            ),
+                        : ListView.builder(
                             itemCount: tables.length,
                             itemBuilder: (context, index) {
                               final table = tables[index];
                               bool isOccupied = table.status == 'occupied';
 
-                              return InkWell(
-                                onTap: () => _showStatusDialog(table),
-                                child: Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: isOccupied
-                                        .toString()
-                                        .contains('true') // isOccupied
-                                        ? Colors.red.withOpacity(0.1)
-                                        : Colors.green.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: isOccupied ? Colors.red : Colors.green,
-                                      width: 1.5,
-                                    ),
+                              return Card(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(
+                                    color: isOccupied ? Colors.red : Colors.green,
+                                    width: 1.5,
                                   ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Card(
-                                        elevation: 0,
-                                        color: Colors.transparent,
-                                        child: Icon(
+                                ),
+                                color: isOccupied
+                                    ? Colors.red.withOpacity(0.05)
+                                    : Colors.green.withOpacity(0.05),
+                                child: InkWell(
+                                  onTap: () => _showStatusDialog(table),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16.0),
+                                    child: Row(
+                                      children: [
+                                        Icon(
                                           Icons.table_restaurant,
                                           size: 36,
                                           color: isOccupied ? Colors.red : Colors.green,
                                         ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        table.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: AppTheme.textDark,
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                table.name,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16,
+                                                  color: AppTheme.textDark,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                isOccupied ? (table.currentCustomerName ?? 'Occupied') : 'Available',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isOccupied ? Colors.red[700] : Colors.green[700],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        isOccupied ? (table.currentCustomerName ?? 'Occupied') : 'Available',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: isOccupied ? Colors.red[700] : Colors.green[700],
+                                        ElevatedButton.icon(
+                                          onPressed: () => _showQrDialog(table),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppTheme.primaryBrown,
+                                            foregroundColor: Colors.white,
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          ),
+                                          icon: const Icon(Icons.qr_code, size: 16),
+                                          label: const Text('QR Code', style: TextStyle(fontSize: 12)),
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const Spacer(),
-                                      ElevatedButton.icon(
-                                        onPressed: () => _showQrDialog(table),
-                                        icon: const Icon(Icons.qr_code, size: 14),
-                                        label: const Text('QR Code', style: TextStyle(fontSize: 12)),
-                                        style: ElevatedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          minimumSize: const Size(0, 28),
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );

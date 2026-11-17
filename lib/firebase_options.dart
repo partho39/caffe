@@ -47,7 +47,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAhNy7zFNif9BGatMegLsnx0O1lfJLnZGo',
+    apiKey: '',
     appId: '1:138998340141:web:9887b61b00e7769fb236a4',
     messagingSenderId: '138998340141',
     projectId: 'coffeshop-b6ace',
@@ -57,7 +57,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBR0y060ixYj7OXh2HS8wJlagE2heXILC8',
+    apiKey: '',
     appId: '1:138998340141:android:000415a20d66f14ab236a4',
     messagingSenderId: '138998340141',
     projectId: 'coffeshop-b6ace',
@@ -65,7 +65,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyAhNy7zFNif9BGatMegLsnx0O1lfJLnZGo',
+    apiKey: '',
     appId: '1:138998340141:web:18dfe5d2d0d64168b236a4',
     messagingSenderId: '138998340141',
     projectId: 'coffeshop-b6ace',

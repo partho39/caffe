@@ -83,7 +83,7 @@ class _LegalScreenState extends State<LegalScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Caffee POS app collects and securely processes shop management data, orders, inventory, and customer loyalty records solely for café operation and analytics.',
+                  'Cafe POS app collects and securely processes shop management data, orders, inventory, and customer loyalty records solely for café operation and analytics.',
                   style: TextStyle(color: AppTheme.textDark, height: 1.5),
                 ),
                 const SizedBox(height: 12),

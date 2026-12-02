@@ -4,6 +4,10 @@ class PromoCodeModel {
   final String code;
   final String discountType; // 'percentage' or 'fixed'
   final double discountValue; // e.g. 10.0 (%) or 50.0 (Tk)
+  final double minOrderAmount;
+  final int? maxUses;
+  final int usedCount;
+  final DateTime? expiresAt;
   final bool isActive;
 
   PromoCodeModel({
@@ -12,8 +16,15 @@ class PromoCodeModel {
     required this.code,
     required this.discountType,
     required this.discountValue,
+    this.minOrderAmount = 0.0,
+    this.maxUses,
+    this.usedCount = 0,
+    this.expiresAt,
     required this.isActive,
   });
+
+  bool get isExpired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
+  bool get isUsageExhausted => maxUses != null && usedCount >= maxUses!;
 
   Map<String, dynamic> toMap() {
     return {
@@ -22,6 +33,10 @@ class PromoCodeModel {
       'code': code.toUpperCase(),
       'discountType': discountType,
       'discountValue': discountValue,
+      'minOrderAmount': minOrderAmount,
+      if (maxUses != null) 'maxUses': maxUses,
+      'usedCount': usedCount,
+      if (expiresAt != null) 'expiresAt': expiresAt!.toIso8601String(),
       'isActive': isActive,
     };
   }
@@ -33,6 +48,10 @@ class PromoCodeModel {
       code: (map['code'] ?? '').toUpperCase(),
       discountType: map['discountType'] ?? 'percentage',
       discountValue: (map['discountValue'] ?? 0.0).toDouble(),
+      minOrderAmount: (map['minOrderAmount'] ?? 0.0).toDouble(),
+      maxUses: map['maxUses'],
+      usedCount: map['usedCount'] ?? 0,
+      expiresAt: map['expiresAt'] != null ? DateTime.tryParse(map['expiresAt']) : null,
       isActive: map['isActive'] ?? true,
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/config/subscription_config.dart';
 import '../../services/auth/auth_service.dart';
+import '../../services/billing/billing_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -16,10 +18,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _promoController = TextEditingController();
   final AuthService _authService = AuthService();
 
   bool _isLoading = false;
+  bool _isNewUserOfferEnabled = false;
   String _errorMessage = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOfferStatus();
+  }
+
+  Future<void> _loadOfferStatus() async {
+    final enabled = await BillingService.fetchNewUserOfferEnabled();
+    if (mounted) {
+      setState(() => _isNewUserOfferEnabled = enabled);
+    }
+  }
 
   Future<void> _handleRegister() async {
     if (_formKey.currentState!.validate()) {
@@ -33,13 +50,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _emailController.text,
           _passwordController.text,
           _nameController.text,
+          promoCode: _isNewUserOfferEnabled ? _promoController.text : null,
         );
         if (mounted) {
           context.go('/dashboard');
         }
       } catch (e) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       } finally {
         if (mounted) {
@@ -56,6 +74,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _promoController.dispose();
     super.dispose();
   }
 
@@ -111,7 +130,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Sign up for Caffee',
+                    'Sign up for Cafe',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
@@ -174,6 +193,90 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     validator: (value) =>
                         value == null || value.length < 6 ? 'Password must be at least 6 characters' : null,
                   ),
+                  if (_isNewUserOfferEnabled) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.green.shade300),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.workspace_premium,
+                                  color: Colors.green.shade800, size: 18),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'নতুন অ্যাকাউন্ট উপহার: প্রথম মাস সব ফিচার ফ্রি!',
+                                  style: TextStyle(
+                                    color: Colors.green.shade900,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'প্রোমো কোড ${SubscriptionConfig.newUserPromoCode} ব্যবহার করুন (ঐচ্ছিক)',
+                                  style: TextStyle(
+                                    color: Colors.green.shade800,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ),
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: Colors.green.shade700,
+                                label: const Text(
+                                  SubscriptionConfig.newUserPromoCode,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  _promoController.text =
+                                      SubscriptionConfig.newUserPromoCode;
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _promoController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'Promo Code (Optional)',
+                        hintText: SubscriptionConfig.newUserPromoCode,
+                        prefixIcon: Icon(
+                          Icons.local_offer_outlined,
+                          color: AppTheme.lightBrown,
+                        ),
+                      ),
+                      validator: (value) {
+                        final v = value?.trim().toUpperCase() ?? '';
+                        if (v.isNotEmpty &&
+                            v != SubscriptionConfig.newUserPromoCode) {
+                          return 'নতুন অ্যাকাউন্টের জন্য শুধুমাত্র ${SubscriptionConfig.newUserPromoCode} ব্যবহার করুন';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: _isLoading ? null : _handleRegister,

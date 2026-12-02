@@ -5,9 +5,12 @@ import 'package:printing/printing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/order_model.dart';
 import '../../models/expense_model.dart';
+import '../../services/billing/billing_service.dart';
 import '../../services/order/order_service.dart';
 import '../../services/expense/expense_service.dart';
 import '../../services/settings/shop_settings_service.dart';
+import '../../services/utils/pdf_font_helper.dart';
+import '../../shared/widgets/pro_feature_gate.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -24,7 +27,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _exportFinancialReportPdf(double totalSales, double totalExpenses, double netProfit, int totalOrdersCount, List<OrderModel> orders) async {
     final doc = pw.Document();
     final shopName = await ShopSettingsService.getShopName();
-    final bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
+    final theme = await PdfFontHelper.getBengaliTheme();
+    final shopImg = await PdfFontHelper.renderTextImageIfBengali(
+      shopName.toUpperCase(),
+      fontSize: 22,
+      isBold: true,
+      maxWidth: 400,
+      textAlign: TextAlign.center,
+    );
 
     doc.addPage(
       pw.MultiPage(
@@ -33,14 +43,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
         build: (pw.Context context) {
           return [
             pw.Theme(
-              data: pw.ThemeData.withFont(base: bengaliFont),
+              data: theme,
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Center(
-                    child: pw.Text(
+                    child: PdfFontHelper.textWidget(
                       shopName.toUpperCase(),
-                      style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+                      preRendered: shopImg,
+                      fontSize: 22,
+                      isBold: true,
+                      textAlign: pw.TextAlign.center,
                     ),
                   ),
                   pw.SizedBox(height: 4),
@@ -195,13 +208,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           ),
                           const SizedBox(width: 12),
                           ElevatedButton.icon(
-                            onPressed: () => _exportFinancialReportPdf(totalSales, totalExpenses, netProfit, completedOrdersCount, orders),
+                            onPressed: () {
+                              if (!BillingService().isProActive) {
+                                ProFeatureGate.showUpgradeDialog(
+                                  context,
+                                  title: 'PDF রিপোর্ট (প্রো ফিচার)',
+                                  message:
+                                      'ফিন্যান্সিয়াল রিপোর্ট PDF আকারে এক্সপোর্ট করতে প্রো প্ল্যান প্রয়োজন।',
+                                );
+                                return;
+                              }
+                              _exportFinancialReportPdf(totalSales, totalExpenses, netProfit, completedOrdersCount, orders);
+                            },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.primaryBrown,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
-                            icon: const Icon(Icons.picture_as_pdf, size: 16),
+                            icon: Icon(
+                              BillingService().isProActive ? Icons.picture_as_pdf : Icons.lock,
+                              size: 16,
+                            ),
                             label: const Text('Export PDF', style: TextStyle(fontSize: 12)),
                           ),
                         ],

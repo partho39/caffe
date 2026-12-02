@@ -26,14 +26,23 @@ class TableModel {
     };
   }
 
-  factory TableModel.fromMap(Map<String, dynamic> map) {
+  factory TableModel.fromMap(Map<String, dynamic> map, {String? docId}) {
+    final rawId = (map['id'] ?? '').toString().trim();
+    final resolvedId = rawId.isNotEmpty ? rawId : (docId ?? '').trim();
+    final rawShopId = (map['shopId'] ?? '').toString().trim();
+    final rawTableNumber = map['tableNumber'];
+    final parsedNumber = rawTableNumber is num
+        ? rawTableNumber.toInt()
+        : (int.tryParse('${rawTableNumber ?? ''}') ?? 1);
+    final rawName = (map['name'] ?? '').toString().trim();
+
     return TableModel(
-      id: map['id'] ?? '',
-      shopId: map['shopId'] ?? 'default_shop',
-      tableNumber: map['tableNumber'] ?? 1,
-      name: map['name'] ?? '',
-      status: map['status'] ?? 'available',
-      currentCustomerName: map['currentCustomerName'],
+      id: resolvedId,
+      shopId: rawShopId.isNotEmpty ? rawShopId : 'default_shop',
+      tableNumber: parsedNumber,
+      name: rawName.isNotEmpty ? rawName : 'Table $parsedNumber',
+      status: map['status'] == 'occupied' ? 'occupied' : 'available',
+      currentCustomerName: map['currentCustomerName']?.toString(),
     );
   }
 }

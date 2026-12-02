@@ -2,6 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/promo_code_model.dart';
 
+class PromoApplyResult {
+  final PromoCodeModel promo;
+  final double discountAmount;
+
+  PromoApplyResult({required this.promo, required this.discountAmount});
+}
+
 class PromoCodeService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -25,23 +32,42 @@ class PromoCodeService {
     String shop = _shopId;
     PromoCodeModel promoToSave = PromoCodeModel(
       id: promo.id,
-      shopId: shop,
-      code: promo.code,
+      shopId: promo.shopId.isNotEmpty && promo.shopId != 'default_shop' ? promo.shopId : shop,
+      code: promo.code.trim().toUpperCase(),
       discountType: promo.discountType,
       discountValue: promo.discountValue,
+      minOrderAmount: promo.minOrderAmount,
+      maxUses: promo.maxUses,
+      usedCount: promo.usedCount,
+      expiresAt: promo.expiresAt,
       isActive: promo.isActive,
     );
-    await _firestore.collection('promo_codes').doc(promo.id).set(promoToSave.toMap(), SetOptions(merge: true));
+    await _firestore
+        .collection('promo_codes')
+        .doc(promo.id)
+        .set(promoToSave.toMap(), SetOptions(merge: true));
+  }
+
+  Future<void> togglePromoStatus(String id, bool isActive) async {
+    await _firestore.collection('promo_codes').doc(id).update({
+      'isActive': isActive,
+    });
   }
 
   Future<void> deletePromoCode(String id) async {
     await _firestore.collection('promo_codes').doc(id).delete();
   }
 
-  Future<double> applyPromoCode(String code, double subtotal, String shopId) async {
+  Future<PromoApplyResult> validateAndCalculate(
+      String code, double subtotal, String shopId) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) {
+      throw Exception('Please enter a promo code.');
+    }
+
     final query = await _firestore
         .collection('promo_codes')
-        .where('code', isEqualTo: code.trim().toUpperCase())
+        .where('code', isEqualTo: normalized)
         .get();
 
     if (query.docs.isEmpty) {
@@ -51,11 +77,27 @@ class PromoCodeService {
     final promo = PromoCodeModel.fromMap(query.docs.first.data());
 
     if (!promo.isActive) {
-      throw Exception('This promo code is inactive or expired.');
+      throw Exception('This promo code is currently inactive.');
     }
 
-    if (promo.shopId != 'default_shop' && promo.shopId.isNotEmpty && promo.shopId != shopId) {
+    if (promo.isExpired) {
+      throw Exception('This promo code has expired.');
+    }
+
+    if (promo.isUsageExhausted) {
+      throw Exception('This promo code usage limit has been reached.');
+    }
+
+    if (promo.shopId != 'default_shop' &&
+        promo.shopId.isNotEmpty &&
+        shopId.isNotEmpty &&
+        promo.shopId != shopId) {
       throw Exception('Promo code not valid for this shop.');
+    }
+
+    if (subtotal < promo.minOrderAmount) {
+      throw Exception(
+          'Minimum order of Tk ${promo.minOrderAmount.toStringAsFixed(0)} required for this code.');
     }
 
     double discount = 0.0;
@@ -65,6 +107,27 @@ class PromoCodeService {
       discount = promo.discountValue;
     }
 
-    return discount > subtotal ? subtotal : discount;
+    if (discount > subtotal) discount = subtotal;
+
+    return PromoApplyResult(promo: promo, discountAmount: discount);
+  }
+
+  Future<double> applyPromoCode(String code, double subtotal, String shopId) async {
+    final result = await validateAndCalculate(code, subtotal, shopId);
+    return result.discountAmount;
+  }
+
+  Future<void> incrementUsage(String code) async {
+    try {
+      final query = await _firestore
+          .collection('promo_codes')
+          .where('code', isEqualTo: code.trim().toUpperCase())
+          .get();
+      for (final doc in query.docs) {
+        await doc.reference.update({
+          'usedCount': FieldValue.increment(1),
+        });
+      }
+    } catch (_) {}
   }
 }

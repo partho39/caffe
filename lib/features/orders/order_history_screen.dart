@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/order_model.dart';
 import '../../services/order/order_service.dart';
 import '../../services/settings/shop_settings_service.dart';
+import '../../services/utils/pdf_font_helper.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -18,60 +18,11 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   final OrderService _orderService = OrderService();
 
   Future<void> _printPosReceipt(OrderModel order) async {
-    final doc = pw.Document();
     final shopName = await ShopSettingsService.getShopName();
-    final bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
-
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.roll80,
-        margin: const pw.EdgeInsets.all(10),
-        build: (pw.Context context) {
-          return pw.Theme(
-            data: pw.ThemeData.withFont(base: bengaliFont),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Center(
-                  child: pw.Text(
-                    shopName,
-                    style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Center(
-                  child: pw.Text('COMPLETED ORDER HISTORY RECEIPT', style: const pw.TextStyle(fontSize: 9)),
-                ),
-                pw.Divider(borderStyle: pw.BorderStyle.dashed),
-                pw.Text('Table: Table ${order.tableNumber}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                pw.Text('Customer: ${order.customerName}', style: const pw.TextStyle(fontSize: 11)),
-                pw.Text('Time: ${order.createdAt.toLocal().toString().split('.')[0]}', style: const pw.TextStyle(fontSize: 9)),
-                pw.Divider(borderStyle: pw.BorderStyle.dashed),
-                pw.Text('ITEMS', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                pw.SizedBox(height: 4),
-                ...order.items.map((item) => pw.Row(
-                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                      children: [
-                        pw.Expanded(
-                          child: pw.Text('${item.name} x${item.quantity}', style: const pw.TextStyle(fontSize: 9)),
-                        ),
-                        pw.Text('Tk ${(item.price * item.quantity).toStringAsFixed(0)}', style: const pw.TextStyle(fontSize: 9)),
-                      ],
-                    )),
-                pw.Divider(borderStyle: pw.BorderStyle.dashed),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Total:', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                    pw.Text('Tk ${order.totalPrice.toStringAsFixed(0)}', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                  ],
-                ),
-                pw.Center(child: pw.Text('*** PAID & COMPLETED ***', style: const pw.TextStyle(fontSize: 9))),
-              ],
-            ),
-          );
-        },
-      ),
+    final doc = await PdfFontHelper.buildPosReceiptPdf(
+      order,
+      shopName,
+      subtitle: 'COMPLETED ORDER HISTORY RECEIPT',
     );
 
     await Printing.layoutPdf(

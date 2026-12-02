@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/customer_model.dart';
+import '../settings/shop_settings_service.dart';
 
 class CustomerService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -33,43 +34,83 @@ class CustomerService {
     await _firestore.collection('customers').doc(customerId).delete();
   }
 
-  // Update or add customer loyalty points when an order is completed
-  static Future<void> updateCustomerLoyalty(String shopId, String customerName, double orderAmount) async {
+  Future<void> setCustomerRoyalStatus(String customerId, bool isRoyal) async {
+    await _firestore.collection('customers').doc(customerId).update({
+      'isRoyal': isRoyal,
+    });
+  }
+
+  // Update or add customer loyalty points when an order is completed or a Royal card is generated
+  static Future<void> updateCustomerLoyalty(
+    String shopId,
+    String customerName,
+    double orderAmount, {
+    bool forceRoyal = false,
+  }) async {
+    final trimmedName = customerName.trim();
+    if (trimmedName.isEmpty) return;
+
     final firestore = FirebaseFirestore.instance;
-    final query = await firestore
+    final normalizedName = trimmedName.toLowerCase();
+
+    // Match within the same shop case-insensitively to prevent duplicates like "hi" and "Hi"
+    final shopSnapshot = await firestore
         .collection('customers')
-        .where('name', isEqualTo: customerName)
+        .where('shopId', isEqualTo: shopId)
         .get();
 
-    int pointsEarned = (orderAmount / 100).floor(); // 1 point per ৳100 spent
+    QueryDocumentSnapshot<Map<String, dynamic>>? existingDoc;
+    for (final doc in shopSnapshot.docs) {
+      final docName = (doc.data()['name'] as String? ?? '').trim().toLowerCase();
+      if (docName == normalizedName) {
+        existingDoc = doc;
+        break;
+      }
+    }
 
-    if (query.docs.isEmpty) {
-      // Create new customer record
+    final royalSettings = await ShopSettingsService.getRoyalSettings(shopId: shopId);
+    final int pointsEarned = (orderAmount / 100).floor(); // 1 point per ৳100 spent
+
+    if (existingDoc == null) {
+      final int initialOrders = forceRoyal && orderAmount == 0 ? 0 : 1;
+      final bool autoRoyal = royalSettings.autoRoyalEnabled &&
+          (initialOrders >= royalSettings.minOrdersForRoyal ||
+              orderAmount >= royalSettings.minSpentForRoyal);
+      final bool isRoyal = forceRoyal || autoRoyal;
+
       String id = firestore.collection('customers').doc().id;
       String safeId = id.length >= 6 ? id.substring(0, 6) : id.padRight(6, '0');
       String cardCode = 'LC-${safeId.toUpperCase()}';
       CustomerModel newCustomer = CustomerModel(
         id: id,
         shopId: shopId,
-        name: customerName,
+        name: trimmedName,
         cardCode: cardCode,
-        totalOrders: 1,
+        totalOrders: initialOrders,
         totalSpent: orderAmount,
         loyaltyPoints: pointsEarned,
+        isRoyal: isRoyal,
       );
       await firestore.collection('customers').doc(id).set(newCustomer.toMap());
     } else {
-      // Update existing customer
-      final doc = query.docs.first;
-      final data = doc.data();
-      int currentOrders = data['totalOrders'] ?? 0;
-      double currentSpent = (data['totalSpent'] ?? 0.0).toDouble();
-      int currentPoints = data['loyaltyPoints'] ?? 0;
+      final data = existingDoc.data();
+      final existingModel = CustomerModel.fromMap(data);
+      final int newOrders = existingModel.totalOrders + (forceRoyal && orderAmount == 0 ? 0 : 1);
+      final double newSpent = existingModel.totalSpent + orderAmount;
+      final int newPoints = existingModel.loyaltyPoints + pointsEarned;
 
-      await doc.reference.update({
-        'totalOrders': currentOrders + 1,
-        'totalSpent': currentSpent + orderAmount,
-        'loyaltyPoints': currentPoints + pointsEarned,
+      final bool autoRoyal = royalSettings.autoRoyalEnabled &&
+          (newOrders >= royalSettings.minOrdersForRoyal ||
+              newSpent >= royalSettings.minSpentForRoyal);
+      final bool newIsRoyal = existingModel.isRoyal || forceRoyal || autoRoyal;
+
+      await existingDoc.reference.update({
+        'name': trimmedName,
+        'nameLower': normalizedName,
+        'totalOrders': newOrders,
+        'totalSpent': newSpent,
+        'loyaltyPoints': newPoints,
+        'isRoyal': newIsRoyal,
       });
     }
   }

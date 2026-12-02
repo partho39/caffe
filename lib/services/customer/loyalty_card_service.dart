@@ -1,23 +1,47 @@
+import 'package:flutter/material.dart' show Color, Colors;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../../core/config/app_config.dart';
 import '../../models/customer_model.dart';
+import '../utils/pdf_font_helper.dart';
 
 class LoyaltyCardService {
-  static Future<pw.Document> generateBusinessCardPdf(CustomerModel customer, String shopName) async {
+  static Future<pw.Document> generateBusinessCardPdf(
+    CustomerModel customer,
+    String shopName, {
+    String? baseUrl,
+  }) async {
     final doc = pw.Document();
-    final bengaliFont = await PdfGoogleFonts.notoSansBengaliRegular();
+    final theme = await PdfFontHelper.getBengaliTheme();
+    final shopImg = await PdfFontHelper.renderTextImageIfBengali(
+      shopName.toUpperCase(),
+      fontSize: 12,
+      isBold: true,
+      color: const Color(0xFFD4AF37),
+      maxWidth: 135,
+    );
+    final customerImg = await PdfFontHelper.renderTextImageIfBengali(
+      customer.name,
+      fontSize: 14,
+      isBold: true,
+      color: Colors.white,
+      maxWidth: 135,
+    );
 
     // Standard Business Card format: 85 x 55 mm in points (approx 241 x 155 pt) with 0 margin for clean rectangular PNG export
     const businessCardFormat = PdfPageFormat(241, 155, marginAll: 0);
-    final scanUrl = 'https://coffeshop-b6ace.web.app/#/order?card=${customer.cardCode}';
+    final scanUrl = AppConfig.buildLoyaltyCardOrderUrl(
+      customer.cardCode,
+      customBaseUrl: baseUrl,
+    );
 
     doc.addPage(
       pw.Page(
         pageFormat: businessCardFormat,
         build: (pw.Context context) {
           return pw.Theme(
-            data: pw.ThemeData.withFont(base: bengaliFont),
+            data: theme,
             child: pw.Container(
               padding: const pw.EdgeInsets.all(12),
               decoration: pw.BoxDecoration(
@@ -34,13 +58,12 @@ class LoyaltyCardService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       mainAxisAlignment: pw.MainAxisAlignment.center,
                       children: [
-                        pw.Text(
+                        PdfFontHelper.textWidget(
                           shopName.toUpperCase(),
-                          style: pw.TextStyle(
-                            fontSize: 12,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColor.fromInt(0xFFD4AF37),
-                          ),
+                          preRendered: shopImg,
+                          fontSize: 12,
+                          isBold: true,
+                          color: PdfColor.fromInt(0xFFD4AF37),
                         ),
                         pw.SizedBox(height: 4),
                         pw.Text(
@@ -53,13 +76,12 @@ class LoyaltyCardService {
                           ),
                         ),
                         pw.Spacer(),
-                        pw.Text(
+                        PdfFontHelper.textWidget(
                           customer.name,
-                          style: pw.TextStyle(
-                            fontSize: 14,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.white,
-                          ),
+                          preRendered: customerImg,
+                          fontSize: 14,
+                          isBold: true,
+                          color: PdfColors.white,
                         ),
                         pw.SizedBox(height: 2),
                         pw.Text(
@@ -110,8 +132,16 @@ class LoyaltyCardService {
     return doc;
   }
 
-  static Future<void> downloadBusinessCard(CustomerModel customer, String shopName) async {
-    final doc = await generateBusinessCardPdf(customer, shopName);
+  static Future<void> downloadBusinessCard(
+    CustomerModel customer,
+    String shopName, {
+    String? baseUrl,
+  }) async {
+    final doc = await generateBusinessCardPdf(
+      customer,
+      shopName,
+      baseUrl: baseUrl,
+    );
     final pdfBytes = await doc.save();
 
     // Ultra HD PNG generation at 400 DPI

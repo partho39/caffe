@@ -6,6 +6,7 @@ class MenuItemModel {
   final String description;
   final double price;
   final String imageUrl;
+  final String imageKey;
   final bool isAvailable;
 
   MenuItemModel({
@@ -16,6 +17,7 @@ class MenuItemModel {
     required this.description,
     required this.price,
     required this.imageUrl,
+    this.imageKey = '',
     required this.isAvailable,
   });
 
@@ -28,6 +30,7 @@ class MenuItemModel {
       'description': description,
       'price': price,
       'imageUrl': imageUrl,
+      'imageKey': imageKey,
       'isAvailable': isAvailable,
     };
   }
@@ -41,6 +44,7 @@ class MenuItemModel {
       description: map['description'] ?? '',
       price: (map['price'] ?? 0.0).toDouble(),
       imageUrl: map['imageUrl'] ?? '',
+      imageKey: map['imageKey'] ?? '',
       isAvailable: map['isAvailable'] ?? true,
     );
   }
